@@ -115,6 +115,43 @@ tar -xvzf nginx-1.21.4.tar.gz
 git clone https://github.com/SpiderLabs/ModSecurity-nginx
 ```
 
+:::note 
+### Install Nginx ModSecurity Module - Ubuntu 26.04 
+
+For Ubuntu 26.04, install the Nginx ModSecurity connector using the distribution-provided APT package:
+
+```bash
+apt update
+apt install libnginx-mod-http-modsecurity
+```
+
+Verify the installed module location:
+
+```bash
+dpkg -L libnginx-mod-http-modsecurity | grep '\.so$'
+```
+
+The module is expected to be installed at:
+
+```text
+/usr/lib/nginx/modules/ngx_http_modsecurity_module.so
+```
+
+If the existing Nginx configuration expects the module under `/usr/share/nginx/modules/`, create a symbolic link to the installed module:
+
+```bash
+ln -s /usr/lib/nginx/modules/ngx_http_modsecurity_module.so /usr/share/nginx/modules/ngx_http_modsecurity_module.so
+```
+
+Alternatively, you can directly use the actual module path in the Nginx `load_module` directive instead of creating a symbolic link.
+
+Finally, verify the Nginx configuration:
+
+```bash
+nginx -t
+```
+:::
+
 ### Step 4: Compile Nginx with ModSecurity Module
 
 Compile Nginx with the ModSecurity module. The module will be compiled as a dynamic module that is binary-compatible with your existing Nginx installation.
@@ -183,6 +220,7 @@ make modules
 # Copy the module to Nginx modules directory
 cp objs/ngx_http_modsecurity_module.so /usr/share/nginx/modules/
 ```
+
 
 ### Step 5: Load ModSecurity Module into Nginx
 
