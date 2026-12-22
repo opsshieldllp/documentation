@@ -22,35 +22,96 @@ Authorization: Bearer <API_KEY>
 
 ### Generate API Key
 
-Generate a new API key to access the API by running the following command on the server as root.
+Generate a new API key by running the following command on the server as root. You must specify the IP addresses or CIDR ranges from which the API key can be used.
 
 ```bash
-cpgcli api --generate
+cpgcli api --generate --ip any
 ```
 
 **Example Output:**
 
 ```
-root@server:~# cpgcli api --generate
-API Key : 3cf8f550827dd687xxxxxxxxxxxxxxxx206d17bd3cd4d71f8df795285b
+cpgcli api --generate --ip any
+API Key     : 3cf8f5xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3cd4d71f8df795285b
+Allowed IPs : any
+Access      : read
+Store the key now: it cannot be shown again.
 ```
 
-You can also list and manage API keys with the `cpgcli api` command. To retrieve all API keys created so far you can run the following command.
+Replace any with the IP address or CIDR range you want to allow. You can also use any to allow access from any IP address.
 
+:::note
+Copy and securely store the API key immediately after generating it. The complete API key is displayed only once and cannot be retrieved later. The key listing command displays only the key ID, not the actual API key.
+:::
+
+You can optionally specify the access level using the --access option:
+
+read – Allows access to reports only (default).
+
+write – Allows access to reports and operations that modify the firewall, CMS, and scans.
+
+**Example Output:**
+
+Generate a read-only API key accessible from specific IP address:
+
+```
+root@server:~# cpgcli api --generate --ip 1.2.3.4
+API Key     : 6f7416dxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxa144f3e76dc7a
+Allowed IPs : 1.2.3.4
+Access      : read
+Store the key now: it cannot be shown again.
+
+```
+
+Generate a write-access API key for a specific IP address:
+
+```
+[root@cpanel ~]# cpgcli api --generate --ip 1.2.3.4 --access write
+API Key     : be60eaxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0d191b9bf67
+Allowed IPs : 1.2.3.4
+Access      : write
+Store the key now: it cannot be shown again.
+```
+
+### List API Keys
+
+To view all API keys created so far, run:
 ```bash
 cpgcli api --list-keys
 ```
 
-**Example Output:**
+```
+[root@cpanel ~]# cpgcli api --list-keys
+
+ID             Allowed IPs       Access   Created
+23868338cb7c   any               write    2026-12-22 05:56:07
+2fa7fd4efa6e   1.2.3.4           read     2026-12-22 06:38:15
+3a7ddc4957e7   any               read     2026-12-22 06:48:28
+```
+
+### Delete API Key
+
+To delete an API key, use the --delete option followed by the API key ID.
 
 ```
-root@server:~# cpgcli api --list-keys
-Active API Keys
-----------------------------------------------------------------
-3cf8f5xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3cd4d71f8df795285b
+cpgcli api --delete ID
+
 ```
 
----
+Example
+
+```
+cpgcli api --delete 2fa7fd4efa6e
+
+```
+
+This deletes the API key associated with the specified ID.
+
+For more information run
+
+```
+cpgcli api --help
+```
 
 ## API Endpoints
 
