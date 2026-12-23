@@ -157,22 +157,34 @@ cpgcli support-access --revoke
 Manage authentication tokens for the local HTTP daemon, enabling custom provisioning portals or internal monitoring frameworks to query local states securely.
 
 ### List API Keys
-List all active local API keys and their timestamps:
+List each key's ID, allowed IPs, access level, and creation time. Full keys cannot be retrieved:
 ```bash
 cpgcli api --list-keys
 ```
 
 ### Generate API Key
-Generate a new cryptographic API key:
+In cPGuard 5.92.01, `--ip` is required. Generate a read-only key for local monitoring:
 ```bash
-cpgcli api --generate
+cpgcli api --generate --ip=127.0.0.1,::1 --access=read
 ```
 
-### Delete API Key
-Delete a specific API key to revoke access immediately (replace `your-api-key` with the target key):
+For automation that changes firewall lists, CMS settings, or scans, use `--access=write` and the caller's actual source IP:
+
 ```bash
-cpgcli api --delete your-api-key
+cpgcli api --generate --ip=203.0.113.10 --access=write
 ```
+
+Allowed sources can be comma-separated IPv4/IPv6 addresses or CIDR ranges. The literal `any` permits any source IP. Access defaults to `read` when omitted; a write key can also call read methods.
+
+Save the full key when it is generated: it is shown only once. The ID is the first 12 characters of the key. Keys migrated from older versions retain write access from any IP; review and replace them with restricted keys as appropriate.
+
+### Delete API Key
+Delete a key by the ID shown in `--list-keys`, not by its full bearer token:
+```bash
+cpgcli api --delete KEY_ID
+```
+
+See [Backend API](../api-and-hooks/backend-api.md) for method permissions, migration details, and request examples.
 
 ---
 

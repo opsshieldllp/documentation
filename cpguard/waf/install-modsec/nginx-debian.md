@@ -306,7 +306,7 @@ Include /etc/nginx/cpguard_waf.conf
 
 ### Step 7: Configure cPGuard WAF Parameters
 
-Once all the above steps are completed successfully, configure the following parameters in your [cPGuard Standalone configuration reference](../../standalone/configuration):
+Once all the above steps are completed successfully, configure the following parameters in your [cPGuard Standalone configuration reference](../../standalone/configuration.md):
 
 ```ini
 waf_server = nginx

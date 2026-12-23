@@ -69,6 +69,19 @@ cpgcli waf --enable
 cpgcli waf --disable
 ```
 
+## Temporary Bans for Repeated WAF Hits
+
+cPGuard 5.92.01 manages WAF-triggered temporary IP bans through WAF settings. It can ask the system firewall to ban an IP after **more than 10 hits in one log check** (about a minute), for **24 hours** by default. Both limits are configurable, and the firewall must be enabled to enforce the ban.
+
+```bash
+cpgcli waf --temp-ban status
+cpgcli waf --temp-ban enable
+cpgcli waf --temp-ban-threshold 10
+cpgcli waf --temp-ban-duration 24
+```
+
+The upgrade preserves the old enabled/disabled setting. Replace automation using `cpgcli fw --waf-ban` with `cpgcli waf --temp-ban`. See [WAF CLI temporary bans](../cpgcli/waf.md#temporary-bans-for-repeated-waf-hits) for ranges, disabling, and migration details.
+
 ## Enable / Disable Optional WAF Modules
 
 Beyond the core rule set, cPGuard WAF includes several optional modules that can be enabled or disabled independently. You can control them by passing a comma-separated list of module names:

@@ -11,6 +11,10 @@ Govern incoming and outgoing network traffic, manage blocking feeds, custom port
 
 ---
 
+## WAF-Triggered Temporary Bans
+
+In cPGuard 5.92.01, configure bans for repeated WAF hits with `cpgcli waf --temp-ban`. The old `cpgcli fw --waf-ban` option is no longer accepted. See [WAF temporary-ban commands](./waf.md#temporary-bans-for-repeated-waf-hits) for threshold and duration settings. Manual IP bans still use `cpgcli ip --temp-ban` as documented below.
+
 ## Firewall Controls
 
 ### Manage Firewall Service State

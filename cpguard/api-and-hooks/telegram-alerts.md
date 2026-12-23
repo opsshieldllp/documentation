@@ -139,3 +139,7 @@ After completing the Telegram configuration:
 2. Click **Save** to store the configuration.
 3. Click **Test** to send a test notification.
 4. Verify that the notification is received successfully in the selected Telegram chat.
+
+## Notification Format in 5.92.01
+
+cPGuard uses `/opt/cpguard/app/resources/notification_templates.json` for Slack and Telegram messages. Each message contains the fields defined by its template; the old dump option is removed. Your configured bot token and chat destination continue to apply.

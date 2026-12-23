@@ -18,7 +18,7 @@ Before starting, take a compressed backup of the following from your current hos
 
 ### Step 2: Create a Website in cPGuard X
 
-Follow the official guide: [**Add Website**](./add-website)
+Follow the official guide: [**Add Website**](./add-website.md)
 
 Once your website is created:
 

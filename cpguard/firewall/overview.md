@@ -125,7 +125,7 @@ cpgcli   fw -- debug
 	
 ---
 
-For details on managing **Whitelisted and Blacklisted** IPs in the cPGuard Firewall, refer to the dedicated documentation: [Whitelist and Blacklist Action](blacklist-ips).
+For details on managing **Whitelisted and Blacklisted** IPs in the cPGuard Firewall, refer to the dedicated documentation: [Whitelist and Blacklist Action](blacklist-ips.md).
 
 
 ## Temporary Ban
@@ -457,10 +457,10 @@ cpgcli fw --ignore-country --list
 
 ---
 
-For **IPDB** detailed documentation:[IPDB](../firewall/ipdb) 
+For **IPDB** detailed documentation:[IPDB](../firewall/ipdb.md)
 
 
-For **DOS** detailed documentation:[DOS](../firewall/dos)
+For **DOS** detailed documentation:[DOS](../firewall/dos.md)
 
 ## AI Bots
 

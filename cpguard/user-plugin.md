@@ -37,6 +37,8 @@ cPGuard is available as a user-level plugin across **cPanel**, **DirectAdmin**, 
 
 ## Dashboard
 
+In cPGuard 5.92.01, user-panel CMS lists and counts use whole-folder matching inside the account's home directory. Virus threat counts are also scoped to that home directory. Server-wide daily and weekly scan totals remain server-wide.
+
 ![Userplugin](../assets/img/cpguard/general/cp2.png)
 
 Once inside cPGuard, the **Dashboard** gives a summary of activity for the last 30 days.
@@ -76,6 +78,7 @@ Once inside cPGuard, the **Dashboard** gives a summary of activity for the last 
 
 - Allows the user to **initiate an on-demand scan** of their account files.
 - Useful for scanning specific directories or the entire home directory.
+- A request for results of a scan that no longer exists is refused. Refresh the scan list rather than retrying an old result link.
 
 ### Scanner Logs
 
@@ -83,6 +86,7 @@ Once inside cPGuard, the **Dashboard** gives a summary of activity for the last 
 
 - Displays logs from **background/scheduled scans** run by the system.
 - Users can review past scan results, detected files, and actions taken.
+- In 5.92.01, the CSV export matches its seven column headings and includes the file status as text.
 
 ---
 

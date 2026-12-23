@@ -95,6 +95,6 @@ Automate your response workflow by executing a custom PHP script whenever a thre
 
 The script receives six arguments: **Original Path, Quarantine Path, Virus Description, Category, Username,** and **User Email**. This is commonly used to trigger custom notifications of take actions.
 
-For a complete guide and sample implementation, see [Virus Hook](../api-and-hooks/virus-hook).
+For a complete guide and sample implementation, see [Virus Hook](../api-and-hooks/virus-hook.md).
 
 

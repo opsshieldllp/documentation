@@ -22,37 +22,89 @@ Authorization: Bearer <API_KEY>
 
 ### Generate API Key
 
-Generate a new API key to access the API by running the following command on the server as root.
+In cPGuard 5.92.01, run key-management commands as root. `--ip` is required; `--access` defaults to `read` when omitted.
+
+For a monitoring script on the same server:
 
 ```bash
-cpgcli api --generate
+cpgcli api --generate --ip=127.0.0.1,::1 --access=read
 ```
 
-**Example Output:**
+For automation that changes the server, replace the example address with the caller's actual source IP:
 
-```
-root@server:~# cpgcli api --generate
-API Key : 3cf8f550827dd687xxxxxxxxxxxxxxxx206d17bd3cd4d71f8df795285b
+```bash
+cpgcli api --generate --ip=203.0.113.10 --access=write
 ```
 
-You can also list and manage API keys with the `cpgcli api` command. To retrieve all API keys created so far you can run the following command.
+`--ip` accepts comma-separated IPv4/IPv6 addresses and CIDR ranges, or the literal `any`. Use the source IP seen by the agent, including any NAT address. `any` allows the key from any source IP; use an explicit list where possible.
+
+The full key is shown **only when generated**. Save it in your integration's secret storage. The agent stores a hash, so `--list-keys` cannot display the original key.
+
+### List and Delete API Keys
 
 ```bash
 cpgcli api --list-keys
 ```
 
-**Example Output:**
+The output lists **ID**, **Allowed IPs**, **Access**, and **Created**. The ID is the first 12 characters of the key. Delete a key using its listed ID:
 
+```bash
+cpgcli api --delete KEY_ID
 ```
-root@server:~# cpgcli api --list-keys
-Active API Keys
-----------------------------------------------------------------
-3cf8f5xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3cd4d71f8df795285b
+
+Replace `KEY_ID` with the ID from `--list-keys`, not the full bearer token. To change a key's IP restrictions or access level, create a replacement, update and test the integration, then delete the old key.
+
+### Existing Keys After Upgrade
+
+Keys migrated from versions before the new key store keep working as **write** keys with **any** source IP allowed. Review them and replace them with IP-restricted keys; use `read` for integrations that only retrieve reports. Keys already migrated by the 5.92.00 pre-release retain their stored IDs; use the ID actually listed by `--list-keys`.
+
+### Method Permissions
+
+| Access | Methods |
+|---|---|
+| `read` or `write` | `status`, `stats`, `userReport`, `jobStatus`, `cmsList`, `cmsDetails`, `checkIp` |
+| `write` only | `manualScan`, `cmsRefresh`, `cmsUpdate`, `cmsAutoUpdate`, `allowIp`, `removeIp`, `ignoreIp`, `removeIgnoreIp`, `ignoreCountry`, `removeIgnoreCountry` |
+
+Keys are server-level integration credentials. A read key can read reports across the server; it is not restricted to a single hosting account.
+
+## Requests and Responses
+
+Send parameters as form fields (`application/x-www-form-urlencoded` or multipart form data), not a JSON request body. Use bracket notation for arrays, such as `filter[user]=username`. The method name goes in the query string and is case-sensitive.
+
+Every response has two top-level fields:
+
+- `status`: whether the API handled the request successfully.
+- `response`: the method's result, or an error message when `status` is `false`.
+
+A successful API request can still report an operation outcome such as `cms-not-found` or `firewall-disabled` inside `response.status`. Check both levels. Queued operations return a `job_id`; use `jobStatus` to follow the job.
+
+| HTTP status | Meaning |
+|---|---|
+| `200` | Request handled; inspect `response` for the operation result. |
+| `400` | Missing or invalid input. |
+| `401` | Missing/invalid key, or the caller's IP is not allowed by the key. |
+| `403` | Unknown method, or insufficient key permissions. |
+| `404` | Requested job was not found. |
+| `500` | Request failed on the server. |
+
+Example of a rejected request:
+
+```json
+{
+    "status": false,
+    "response": "Forbidden"
+}
 ```
+
+The 5.92.01 response wrapper does not include the old top-level `version`, `errors`, or `alerts` fields. Server alerts are returned by `status` inside `response.alerts` when present.
+
+Examples below use the local agent endpoint. For a remote integration, use the agent's HTTPS hostname with a trusted certificate, or configure the appropriate CA certificate. The `-k` option in the localhost curl examples is only for a local agent certificate that your system does not trust.
 
 ---
 
 ## API Endpoints
+
+All firewall methods return `{"status":true,"response":{"status":"firewall-disabled"}}` when the firewall is disabled.
 
 ### Status
 
@@ -73,14 +125,14 @@ curl -k -s -X POST "https://localhost:9098/api/api.php?method=status" \
 
 ```php
 <?php
-$api_key = '3cf8f5xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3cd4d71f8df795285b';
+$apiKey = '3cf8f5xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3cd4d71f8df795285b';
 $url = "https://localhost:9098/api/api.php?method=status";
 $ch = curl_init();
 curl_setopt($ch, CURLOPT_URL, $url);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_POST, true);
 curl_setopt($ch, CURLOPT_HTTPHEADER, [
-    "Authorization: Bearer $apiKey"
+    "Authorization: Bearer $apiKey",
 ]);
 $response = curl_exec($ch);
 $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -106,9 +158,7 @@ if ($httpCode == 200) {
             "Rootkit is off",
             "Scanner is off"
         ]
-    },
-    "version": 5.36,
-    "errors": null
+    }
 }
 ```
 
@@ -132,80 +182,75 @@ curl -k -s -X POST "https://localhost:9098/api/api.php?method=stats" \
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `duration`(optional) | integer | Number of days to include in the stats. |
+| `duration`(optional) | integer | Number of days to include in the stats: 1–365. Default: `30`. |
 
 **Response Format:**
 
 ```json
 {
-  "status": true,
-  "response": {
-    "quarantine_count": 2,
-    "cms_threats": 2,
-    "cms_outdated": 2,
-    "blacklisted_ips": 0,
-    "blacklisted_domains": 0,
-    "db_threats": 0,
-    "report": [
-      {
-        "day": "2026-07-23",
-        "virus": 0,
-        "symbolic": 0,
-        "binary": 0,
-        "suspicious": 0,
-        "waf": 0,
-        "ipdb": 0,
-        "brute_force": 0
-      },
-      {
-        "day": "2026-07-24",
-        "virus": 0,
-        "symbolic": 0,
-        "binary": 0,
-        "suspicious": 0,
-        "brute_force": 0,
-        "waf": 26,
-        "ipdb": 1151
-      },
-      {
-        "day": "2026-07-25",
-        "virus": 0,
-        "symbolic": 0,
-        "binary": 0,
-        "suspicious": 0,
-        "brute_force": 0,
-        "waf": 14,
-        "ipdb": 469
-      }
-    ],
-    "previous": {
-      "virus": 3,
-      "symbolic": 0,
-      "binary": 0,
-      "suspicious": 0,
-      "brute_force": 0,
-      "waf": 175,
-      "ipdb": 5415
-    },
-    "overall": {
-      "scanner": 5797,
-      "brute_force": 23,
-      "waf": 5098,
-      "ipdb": 1025275
-    },
-    "websites": {
-      "stats": {
-        "cpu_usage": 27,
-        "memory_usage": 35,
-        "disk_usage": 68,
-        "load_average": 33.5
-      }
-    },
-    "hostname": "server.example.com"
-  },
-  "version": "5.85.13",
-  "errors": null,
-  "alerts": null
+    "status": true,
+    "response": {
+        "quarantine_count": 2,
+        "cms_threats": 2,
+        "cms_outdated": 2,
+        "blacklisted_ips": 0,
+        "blacklisted_domains": 0,
+        "db_threats": 0,
+        "report": [
+            {
+                "day": "2026-07-23",
+                "virus": 0,
+                "symbolic": 0,
+                "binary": 0,
+                "suspicious": 0,
+                "waf": 0,
+                "ipdb": 0,
+                "brute_force": 0
+            },
+            {
+                "day": "2026-07-24",
+                "virus": 0,
+                "symbolic": 0,
+                "binary": 0,
+                "suspicious": 0,
+                "brute_force": 0,
+                "waf": 26,
+                "ipdb": 1151
+            },
+            {
+                "day": "2026-07-25",
+                "virus": 0,
+                "symbolic": 0,
+                "binary": 0,
+                "suspicious": 0,
+                "brute_force": 0,
+                "waf": 14,
+                "ipdb": 469
+            }
+        ],
+        "previous": {
+            "virus": 3,
+            "symbolic": 0,
+            "binary": 0,
+            "suspicious": 0,
+            "brute_force": 0,
+            "waf": 175,
+            "ipdb": 5415
+        },
+        "overall": {
+            "scanner": 5797,
+            "brute_force": 23,
+            "waf": 5098,
+            "ipdb": 1025275
+        },
+        "hostname": "server.example.com",
+        "stats": {
+            "cpu_usage": 27,
+            "memory_usage": 35,
+            "disk_usage": 68,
+            "load_average": 33.5
+        }
+    }
 }
 ```
 The response contains two types of statistics:
@@ -231,15 +276,12 @@ The following fields represent the server's current status and are **not affecte
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`brute_force` | Total brute-force attacks blocked. |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`waf` | Total requests blocked by the Web Application Firewall. |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`ipdb` | Total requests blocked based on IP reputation. |
-| `websites.stats` | Current server resource usage. |
+| `stats` | Current server resource usage. |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`cpu_usage` | Current CPU usage (%). |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`memory_usage` | Current memory usage (%). |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`disk_usage` | Current disk usage (%). |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`load_average` | Current server load average. |
 | `hostname` | Server hostname. |
-| `version` | Installed cPGuard version. |
-| `errors` | Error details, if any. |
-| `alerts` | Alert messages, if any. |
 
 #### Duration-based Statistics
 
@@ -284,29 +326,32 @@ POST https://localhost:9098/api/api.php?method=userReport
 
 ```json
 {
-    "blacklisted_domains": [],
-    "cms": [
-        {
-            "id": 41,
-            "type": "wordpress",
-            "domain": "dev1.hosting.com",
-            "version": "6.7.1 (1)",
-            "path": "\/home\/dev1\/public_html\/wordpress\/mindart\/wordpress",
-            "status": "Working",
-            "plugins": "up to date",
-            "themes": "up to date"
-        },
-        {
-            "id": 42,
-            "type": "joomla",
-            "domain": "dev1.hosting.com",
-            "version": "4.0.0 (0)",
-            "path": "\/home\/dev1\/public_html\/data_joomla",
-            "status": "Working",
-            "plugins": "up to date",
-            "themes": "up to date"
-        }
-    ]
+    "status": true,
+    "response": {
+        "blacklisted_domains": [],
+        "cms": [
+            {
+                "id": 41,
+                "type": "wordpress",
+                "domain": "dev1.hosting.com",
+                "version": "6.7.1 (1)",
+                "path": "/home/dev1/public_html/wordpress/mindart/wordpress",
+                "status": "Working",
+                "plugins": "up to date",
+                "themes": "up to date"
+            },
+            {
+                "id": 42,
+                "type": "joomla",
+                "domain": "dev1.hosting.com",
+                "version": "4.0.0 (0)",
+                "path": "/home/dev1/public_html/data_joomla",
+                "status": "Working",
+                "plugins": "up to date",
+                "themes": "up to date"
+            }
+        ]
+    }
 }
 ```
 
@@ -326,36 +371,7 @@ POST https://localhost:9098/api/api.php?method=jobStatus
 |-------|------|-------------|
 | `id`(required) | integer  | ID of the Job. |
 
-**Response Format:**
-
-```json
-{
-    "status": [
-        {
-            "id": 41948,
-            "name": "cms.update-component-all",
-            "status": 1,
-            "meta": {
-                "cms_id": "50",
-                "type": "wordpress",
-                "domain": "wordpress.in",
-                "component": "theme"
-            },
-            "stages": [
-                {
-                    "stage": "refreshing",
-                    "data": []
-                },
-                {
-                    "stage": "closed",
-                    "data": []
-                }
-            ],
-            "error": null
-        }
-    ]
-}
-```
+The result is a single job record under `response`, containing `id`, `status`, and `events`. A missing job returns HTTP `404` with `{"status":false,"response":"Not found"}`.
 
 ---
 
@@ -371,36 +387,19 @@ POST https://localhost:9098/api/api.php?method=manualScan
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `target`(required) | string  | The target path to scan. Use `"all"` for scanning all. |
-| `user`(optional) | string  | The user performing the scan. |
+| `target`(required) | string  | An absolute path, or `all`. With `user=root` (the default), `all` scans the server; with a non-root `user`, it scans that user's home. |
+| `user`(optional) | string  | Existing system username for the scan. Default: `root`. |
 | `suspicious_action`(optional) | string  | Action for suspicious detection: `email`, `disable`, `quarantine`. |
 | `binary_action`(optional) | string  | Action for binary detection: `email`, `disable`, `quarantine`. |
 | `virus_action`(optional) | string  | Action for virus detection: `email`, `disable`, `quarantine`. |
-| `whitelist_file`(optional) | string  | Path to whitelist file. |
-| `blacklist_file`(optional) | string  | Path to blacklist file. |
+| `whitelist`(optional) | string | Whitelist content, up to 4 MiB. |
+| `blacklist`(optional) | string | Blacklist content, up to 4 MiB. |
+| `whitelist_file`(optional) | string | Server-side whitelist file readable by the cPGuard service account; maximum 4 MiB. |
+| `blacklist_file`(optional) | string | Server-side blacklist file readable by the cPGuard service account; maximum 4 MiB. |
 
-**Response Format:**
+When both content and a file path are supplied for the same list, non-empty content takes precedence. List files are read as the service account, not as root. Null bytes are rejected. The scan is passed the list content, not a privileged file path.
 
-```json
-{
-    "id": 2278,
-    "type": "path",
-    "target": "path",
-    "user": "path",
-    "progress": {
-        "completed": 0,
-        "total": 100
-    },
-    "total_files": 0,
-    "infected_count": 0,
-    "status": "path",
-    "start_time": "path",
-    "end_time": null,
-    "actions": {
-        "delete": true
-    }
-}
-```
+The scan-creation result is returned under `response`. Check that result before treating the scan as started; valid authentication alone does not guarantee that a scan can be created.
 
 ---
 
@@ -416,21 +415,21 @@ POST https://localhost:9098/api/api.php?method=cmsList
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `page`(optional) | string  | Page number. Default: `1`. |
-| `length`(optional) | string  | Items per page. Default: `10`. |
-| `order`(optional) | string  | Order details. |
+| `page`(optional) | integer | Positive page number. Default: `1`. |
+| `length`(optional) | integer | Items per page: 1–500. Default: `10`. |
+| `order`(optional) | array | Map a supported column to `ASC` or `DESC`, e.g. `order[id]=DESC`. |
 | `filter`(optional) | array  | Filter conditions. |
 
 
 **Filter use Case**
 
-The filter parameter supports dynamic keys such as user, path, and domain etc to narrow down CMS listing results.
+Supported filter keys are `path`, `user`, `domain`, `type`, `version_status`, `version`, `threat_rating`, and `query`. Values must be strings of at most 255 bytes and cannot contain a single quote or backslash. Unknown filters and invalid sort specifications are rejected.
 
-# Filter Usage Example
+#### Filter Usage Example
 
 You can use the `filter` parameter to narrow down CMS listing results based on different keys such as `user`, `path`, or `domain`etc.
 
-## Filter by User
+##### Filter by User
 
 ```bash
 curl -k -s -X POST "https://localhost:9098/api/api.php?method=cmsList" \
@@ -442,52 +441,55 @@ curl -k -s -X POST "https://localhost:9098/api/api.php?method=cmsList" \
 
 ```json
 {
-    "meta": {
-        "page": 1,
-        "per_page": 10,
-        "total": 18,
-        "total_pages": 2
-    },
-    "records": [
-        {
-            "id": 50,
-            "domain": "domain.in",
-            "user": "domain",
-            "url": null,
-            "path": "\/home\/domain\/public_html",
-            "type": "wordpress",
-            "version": "6.6.2",
-            "latest_version": "6.7.1",
-            "version_status": "outdated",
-            "threat_rating": "safe",
-            "threat_score": null,
-            "status": 0,
-            "issues_count": 0,
-            "plugin_count": 2,
-            "theme_count": 6,
-            "plugin_outdated_count": 0,
-            "theme_outdated_count": 0
+    "status": true,
+    "response": {
+        "meta": {
+            "page": 1,
+            "per_page": 10,
+            "total": 18,
+            "total_pages": 2
         },
-        {
-            "id": 35,
-            "domain": "wordpress.domain.in",
-            "user": "domain",
-            "url": null,
-            "path": "\/home\/wordpress\/public_html\/wordpress_vfx",
-            "type": "wordpress",
-            "version": "6.6.2",
-            "latest_version": "6.7.1",
-            "version_status": "outdated",
-            "threat_rating": "safe",
-            "threat_score": null,
-            "status": 0,
-            "issues_count": 0,
-            "plugin_count": 2,
-            "theme_count": 6,
-            "plugin_outdated_count": 0,
-            "theme_outdated_count": 0
-        }
-    ]
+        "records": [
+            {
+                "id": 50,
+                "domain": "domain.in",
+                "user": "domain",
+                "url": null,
+                "path": "/home/domain/public_html",
+                "type": "wordpress",
+                "version": "6.6.2",
+                "latest_version": "6.7.1",
+                "version_status": "outdated",
+                "threat_rating": "safe",
+                "threat_score": null,
+                "status": 0,
+                "issues_count": 0,
+                "plugin_count": 2,
+                "theme_count": 6,
+                "plugin_outdated_count": 0,
+                "theme_outdated_count": 0
+            },
+            {
+                "id": 35,
+                "domain": "wordpress.domain.in",
+                "user": "domain",
+                "url": null,
+                "path": "/home/wordpress/public_html/wordpress_vfx",
+                "type": "wordpress",
+                "version": "6.6.2",
+                "latest_version": "6.7.1",
+                "version_status": "outdated",
+                "threat_rating": "safe",
+                "threat_score": null,
+                "status": 0,
+                "issues_count": 0,
+                "plugin_count": 2,
+                "theme_count": 6,
+                "plugin_outdated_count": 0,
+                "theme_outdated_count": 0
+            }
+        ]
+    }
 }
 ```
 
@@ -498,108 +500,111 @@ curl -k -s -X POST "https://localhost:9098/api/api.php?method=cmsList" \
 Retrieve details of specific CMS installations on the server.
 
 ```
-POST http://localhost:9098/api/api.php?method=cmsDetails
+POST https://localhost:9098/api/api.php?method=cmsDetails
 ```
 
 **Payload:**
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id`(required) | string  | ID of the CMS to retrieve data. |
+| `id`(required) | positive integer | ID of the CMS to retrieve data. |
 
 **Response Format:**
 
 ```json
 {
-    "status": {
-        "info": {
-            "id": 50,
-            "domain": "mercury.domain.com",
-            "user": "mercury",
-            "path": "\/home\/mercury\/public_html",
-            "type": "wordpress",
-            "url": null,
-            "threat_rating": "Medium",
-            "latest_version": "6.7.1",
-            "version": "6.1.1",
-            "version_status": "insecure",
-            "threat_score": "6.6",
-            "status": 1,
-            "errors": [],
-            "wp_cron": null,
-            "issues_count": 12,
-            "plugin_count": 9,
-            "theme_count": 6,
-            "plugin_outdated_count": 0,
-            "theme_outdated_count": 0
-        },
-        "core_vulernabilities": {
-            "vulnerabilities": [
+    "status": true,
+    "response": {
+        "status": {
+            "info": {
+                "id": 50,
+                "domain": "mercury.domain.com",
+                "user": "mercury",
+                "path": "/home/mercury/public_html",
+                "type": "wordpress",
+                "url": null,
+                "threat_rating": "Medium",
+                "latest_version": "6.7.1",
+                "version": "6.1.1",
+                "version_status": "insecure",
+                "threat_score": "6.6",
+                "status": 1,
+                "errors": [],
+                "wp_cron": null,
+                "issues_count": 12,
+                "plugin_count": 9,
+                "theme_count": 6,
+                "plugin_outdated_count": 0,
+                "theme_outdated_count": 0
+            },
+            "core_vulernabilities": {
+                "vulnerabilities": [
+                    {
+                        "title": "WordPress Core <= 6.4.3 - Sensitive Information Exposure via redirect_guess_404_permalink",
+                        "description": "WordPress Core is vulnerable to Sensitive Information Exposure in versions up to, and including, 6.4.3 via the redirect_guess_404_permalink function. This can allow unauthenticated attackers to expose the slug of a custom post whose 'publicly_queryable' post status has been set to 'false'.",
+                        "patched_versions": "6.5",
+                        "remediation": "Update to version 6.5, or a newer patched version",
+                        "cvss_rating": "Medium",
+                        "cvss_score": 5.3,
+                        "published": "2024-04-04 00:00:00",
+                        "time": "2024-12-16 06:25:40"
+                    }
+                ],
+                "cvss_rating": "Medium",
+                "cvss_score": "5.3",
+                "published": "2024-04-04 00:00:00"
+            },
+            "plugin": [
                 {
-                    "title": "WordPress Core <= 6.4.3 - Sensitive Information Exposure via redirect_guess_404_permalink",
-                    "description": "WordPress Core is vulnerable to Sensitive Information Exposure in versions up to, and including, 6.4.3 via the redirect_guess_404_permalink function. This can allow unauthenticated attackers to expose the slug of a custom post whose 'publicly_queryable' post status has been set to 'false'.",
-                    "patched_versions": "6.5",
-                    "remediation": "Update to version 6.5, or a newer patched version",
-                    "cvss_rating": "Medium",
-                    "cvss_score": 5.3,
-                    "published": "2024-04-04 00:00:00",
-                    "time": "2024-12-16 06:25:40"
+                    "id": 320,
+                    "name": "Akismet Anti-spam: Spam Protection",
+                    "identifier": "akismet",
+                    "type": "plugin",
+                    "version": "5.3.5",
+                    "latest_version": "5.3.5",
+                    "update_available": "0",
+                    "auto_update": 1,
+                    "status": 0,
+                    "vulnerabilities": [],
+                    "cvss_rating": "safe",
+                    "cvss_score": 0,
+                    "published": 0
                 }
             ],
-            "cvss_rating": "Medium",
-            "cvss_score": "5.3",
-            "published": "2024-04-04 00:00:00"
-        },
-        "plugin": [
-            {
-                "id": 320,
-                "name": "Akismet Anti-spam: Spam Protection",
-                "identifier": "akismet",
-                "type": "plugin",
-                "version": "5.3.5",
-                "latest_version": "5.3.5",
-                "update_available": "0",
-                "auto_update": 1,
-                "status": 0,
-                "vulnerabilities": [],
-                "cvss_rating": "safe",
-                "cvss_score": 0,
-                "published": 0
-            }
-        ],
-        "theme": [
-            {
-                "id": 281,
-                "name": "Twenty Nineteen",
-                "identifier": "twentynineteen",
-                "type": "theme",
-                "version": "3.0",
-                "latest_version": 3,
-                "update_available": "0",
-                "auto_update": 1,
-                "status": 0,
-                "vulnerabilities": [],
-                "cvss_rating": "safe",
-                "cvss_score": 0,
-                "published": 0
-            },
-            {
-                "id": 286,
-                "name": "Twenty Twenty-Two",
-                "identifier": "twentytwentytwo",
-                "type": "theme",
-                "version": "1.9",
-                "latest_version": 1.9,
-                "update_available": "0",
-                "auto_update": 0,
-                "status": 0,
-                "vulnerabilities": [],
-                "cvss_rating": "safe",
-                "cvss_score": 0,
-                "published": 0
-            }
-        ],
-        "threat": []
+            "theme": [
+                {
+                    "id": 281,
+                    "name": "Twenty Nineteen",
+                    "identifier": "twentynineteen",
+                    "type": "theme",
+                    "version": "3.0",
+                    "latest_version": 3,
+                    "update_available": "0",
+                    "auto_update": 1,
+                    "status": 0,
+                    "vulnerabilities": [],
+                    "cvss_rating": "safe",
+                    "cvss_score": 0,
+                    "published": 0
+                },
+                {
+                    "id": 286,
+                    "name": "Twenty Twenty-Two",
+                    "identifier": "twentytwentytwo",
+                    "type": "theme",
+                    "version": "1.9",
+                    "latest_version": 1.9,
+                    "update_available": "0",
+                    "auto_update": 0,
+                    "status": 0,
+                    "vulnerabilities": [],
+                    "cvss_rating": "safe",
+                    "cvss_score": 0,
+                    "published": 0
+                }
+            ],
+            "threat": []
+        }
     }
 }
 ```
@@ -618,7 +623,7 @@ POST https://localhost:9098/api/api.php?method=cmsRefresh
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id`(required) | string  | ID of the CMS to refresh. |
+| `id`(required) | positive integer | ID of the CMS to refresh. |
 
 **Response Format:**
 
@@ -628,9 +633,7 @@ POST https://localhost:9098/api/api.php?method=cmsRefresh
     "response": {
         "status": "queued",
         "job_id": 42030
-    },
-    "version": 5.36,
-    "errors": null
+    }
 }
 ```
 
@@ -648,8 +651,8 @@ POST https://localhost:9098/api/api.php?method=cmsUpdate
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id`(required) | string  | ID of the CMS or CMS component to update. |
-| `type`(optional) | string  | Acceptable values: `all`, `core`, `theme`, `plugin`. |
+| `id`(required) | positive integer | ID of the CMS or CMS component to update. |
+| `type`(optional) | string | `core`, `theme`, or `plugin`. With `type`, `id` is a CMS installation ID. Omit `type` to update one plugin/theme by its component ID. `all` is not accepted. |
 
 **Response Format:**
 
@@ -659,9 +662,7 @@ POST https://localhost:9098/api/api.php?method=cmsUpdate
     "response": {
         "status": "queued",
         "job_id": 41980
-    },
-    "version": 5.36,
-    "errors": null
+    }
 }
 ```
 
@@ -672,15 +673,15 @@ POST https://localhost:9098/api/api.php?method=cmsUpdate
 Enable or disable auto-updates for CMS components.
 
 ```
-POST http://localhost:9098/api/api.php?method=cmsAutoUpdate
+POST https://localhost:9098/api/api.php?method=cmsAutoUpdate
 ```
 
 **Payload:**
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id`(required) | string  | ID of the CMS or CMS component to update. |
-| `type`(optional) | string  | Acceptable values: `all`, `core`, `theme`, `plugin`. |
+| `id`(required) | positive integer | ID of the CMS or CMS component to update. |
+| `type`(optional) | string | `theme` or `plugin`. With `type`, `id` is a CMS installation ID. Omit `type` to change one component by its component ID. `core` and `all` are not accepted. |
 | `action`(required) | string  | Acceptable values: `enable`, `disable`. |
 
 > **Note:** In CMS auto-update, if the type is passed along with the ID and action, the ID will be treated as the CMS ID. If the type is not specified, the ID will be considered as the CMS component ID.
@@ -693,9 +694,7 @@ POST http://localhost:9098/api/api.php?method=cmsAutoUpdate
     "response": {
         "status": "queued",
         "job_id": 41980
-    },
-    "version": 5.36,
-    "errors": null
+    }
 }
 ```
 
@@ -706,7 +705,7 @@ POST http://localhost:9098/api/api.php?method=cmsAutoUpdate
 Add given IP to whitelist.
 
 ```
-POST http://localhost:9098/api/api.php?method=allowIp
+POST https://localhost:9098/api/api.php?method=allowIp
 ```
 
 **Payload:**
@@ -723,10 +722,7 @@ POST http://localhost:9098/api/api.php?method=allowIp
     "status": true,
     "response": {
         "status": "added"
-    },
-    "version": 5.65,
-    "errors": null,
-    "alerts": null
+    }
 }
 ```
 
@@ -737,7 +733,7 @@ POST http://localhost:9098/api/api.php?method=allowIp
 Checking whether an IP address is present in any whitelist or blacklist on the server.
 
 ```
-POST http://localhost:9098/api/api.php?method=checkIp
+POST https://localhost:9098/api/api.php?method=checkIp
 ```
 
 **Payload:**
@@ -757,10 +753,7 @@ POST http://localhost:9098/api/api.php?method=checkIp
             "match": "30.30.30.123",
             "reason": "Manually added - United States (US), Columbus, Ohio - ASN 749 DoD Network Information Center - at 2025-09-26 08:55 UTC"
         }
-    ],
-    "version": 5.65,
-    "errors": null,
-    "alerts": null
+    ]
 }
 ```
 
@@ -771,7 +764,7 @@ POST http://localhost:9098/api/api.php?method=checkIp
 Removing IPs from the blacklist or temporary block list, excluding IPDB and extra blocks.
 
 ```
-POST http://localhost:9098/api/api.php?method=removeIp
+POST https://localhost:9098/api/api.php?method=removeIp
 ```
 
 **Payload:**
@@ -789,10 +782,7 @@ POST http://localhost:9098/api/api.php?method=removeIp
         "removed": true,
         "status": false,
         "exists": "ipdb"
-    },
-    "version": 5.65,
-    "errors": null,
-    "alerts": null
+    }
 }
 ```
 
@@ -815,13 +805,10 @@ POST https://localhost:9098/api/api.php?method=ignoreIp
 **Response Format:**
 ```json
 {
-  "status": true,
-  "response": {
-    "status": "updated"
-  },
-  "version": "5.84.02",
-  "errors": null,
-  "alerts": null
+    "status": true,
+    "response": {
+        "status": "updated"
+    }
 }
 ```
 
@@ -831,7 +818,7 @@ POST https://localhost:9098/api/api.php?method=ignoreIp
 
 Remove an IP address from the ignore list.
 ```
-POST http://localhost:9098/api/api.php?method=removeIgnoreIp
+POST https://localhost:9098/api/api.php?method=removeIgnoreIp
 ```
 **Payload:**
 
@@ -842,13 +829,10 @@ POST http://localhost:9098/api/api.php?method=removeIgnoreIp
 **Response Format:**
 ```json
 {
-  "status": true,
-  "response": {
-    "status": "updated"
-  },
-  "version": "5.84.03",
-  "errors": null,
-  "alerts": null
+    "status": true,
+    "response": {
+        "status": "updated"
+    }
 }
 ```
 
@@ -858,7 +842,7 @@ POST http://localhost:9098/api/api.php?method=removeIgnoreIp
 
 Add a country to the ignore list, preventing it from being blocked or flagged.
 ```
-POST http://localhost:9098/api/api.php?method=ignoreCountry
+POST https://localhost:9098/api/api.php?method=ignoreCountry
 ```
 **Payload:**
 | Field | Type | Description |
@@ -868,13 +852,10 @@ POST http://localhost:9098/api/api.php?method=ignoreCountry
 **Response Format:**
 ```json
 {
-  "status": true,
-  "response": {
-    "status": "updated"
-  },
-  "version": "5.84.02",
-  "errors": null,
-  "alerts": null
+    "status": true,
+    "response": {
+        "status": "updated"
+    }
 }
 ```
 
@@ -884,7 +865,7 @@ POST http://localhost:9098/api/api.php?method=ignoreCountry
 
 Remove a country from the ignore list.
 ```
-POST http://localhost:9098/api/api.php?method=removeIgnoreCountry
+POST https://localhost:9098/api/api.php?method=removeIgnoreCountry
 ```
 **Payload:**
 | Field | Type | Description |
@@ -894,13 +875,10 @@ POST http://localhost:9098/api/api.php?method=removeIgnoreCountry
 **Response Format:**
 ```json
 {
-  "status": true,
-  "response": {
-    "status": "updated"
-  },
-  "version": "5.84.02",
-  "errors": null,
-  "alerts": null
+    "status": true,
+    "response": {
+        "status": "updated"
+    }
 }
 ```
 

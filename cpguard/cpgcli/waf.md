@@ -41,6 +41,41 @@ cpgcli waf --enable scanner,webshell,captcha
 cpgcli waf --disable crawler,proxy
 ```
 
+### Temporary Bans for Repeated WAF Hits
+
+In cPGuard 5.92.01, use the `waf` command to control firewall bans triggered by WAF logs. The old `cpgcli fw --waf-ban` option is no longer accepted.
+
+```bash
+cpgcli waf --temp-ban status
+cpgcli waf --temp-ban enable
+cpgcli waf --temp-ban disable
+```
+
+Set the threshold and duration separately:
+
+```bash
+cpgcli waf --temp-ban-threshold 10
+cpgcli waf --temp-ban-duration 24
+```
+
+| Setting | Default | Accepted values |
+|---|---|---|
+| Threshold | 10 hits | Whole number from 1 to 10,000 |
+| Duration | 24 hours | Whole number from 1 to 168, in hours |
+
+An IP is banned when it has **more than** the threshold number of hits in one WAF log check (about a minute). A threshold of 10 means 11 or more hits, not 10. This is per log check, not a rolling per-minute rate limit.
+
+Omit the value to display a limit:
+
+```bash
+cpgcli waf --temp-ban-threshold
+cpgcli waf --temp-ban-duration
+```
+
+The firewall must be enabled to enforce the bans. Changing a limit does not enable temporary bans. The setting defaults to enabled on a fresh configuration; upgrades preserve the previous enabled/disabled state.
+
+For configuration exports, use `waf_temp_ban_switch`, `waf_temp_ban_threshold`, and `waf_temp_ban_duration`. The upgrade migrates `fw_waf_temp_ban_switch`, and imports of older configuration exports retain that setting.
+
 ### Global Rule Exclusion Whitelist
 Exclude false positive mod-rule triggers server-wide:
 ```bash

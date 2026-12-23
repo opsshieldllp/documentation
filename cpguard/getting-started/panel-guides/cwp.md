@@ -114,7 +114,7 @@ If cPGuard does not automatically detect the correct path, you can manually ente
 
 Before configuring WAF for Apache, verify that ModSecurity is properly installed and configured on your CWP server. Refer to the prerequisites guide:
 
-[cPGuard WAF Panel-Specific Steps](../../waf/panel-specific-steps)
+[cPGuard WAF Panel-Specific Steps](../../waf/panel-specific-steps.md)
 
 Once ModSecurity is confirmed working, configure the cPGuard WAF settings for Apache and then **enable WAF from the Settings page**.
 

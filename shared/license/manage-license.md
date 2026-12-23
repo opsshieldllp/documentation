@@ -21,7 +21,7 @@ License management commands are most commonly used when:
 - **Decommissioning** a server and releasing the license
 
 :::note
-If your server's **IP address changes** or you want to use an existing license on a different server, you must first **reissue the license** from the OPSSHIELD client area before applying it again. See the [Reissue License guide](migrate-or-reissue) for details.
+If your server's **IP address changes** or you want to use an existing license on a different server, you must first **reissue the license** from the OPSSHIELD client area before applying it again. See the [Reissue License guide](migrate-or-reissue.md) for details.
 :::
 
 ---

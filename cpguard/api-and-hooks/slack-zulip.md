@@ -35,6 +35,7 @@ The notification channel receives events such as:
 
 ## Notes
 
+- In cPGuard 5.92.01, Slack and Telegram notification templates are stored in `/opt/cpguard/app/resources/notification_templates.json`. Messages include the fields defined by the template; the old dump option is removed. Existing webhook configuration continues to apply.
 - Keep the webhook URL private.
 - If no messages arrive, confirm outbound HTTPS access from the server.
 - For custom payloads or routing logic, use `virus_hook.php` or `suspend_hook.php`.

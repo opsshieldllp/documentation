@@ -116,7 +116,7 @@ Open the following URL in your browser and log in with your registered email add
 ![Logo](../assets/img/cpguard/users/client-login.png)
 
 :::tip
-Your username is the email address used when you created your OPSSHIELD account at the time of purchase. If you have forgotten your password, refer to the [Reset Your OPSSHIELD Account Password](../shared/account#resetting-your-password) guide.
+Your username is the email address used when you created your OPSSHIELD account at the time of purchase. If you have forgotten your password, refer to the [Reset Your OPSSHIELD Account Password](../shared/account.md#resetting-your-password) guide.
 :::
 
 ---
@@ -302,5 +302,5 @@ Yes. Previous invoices remain available in the client area.
 
 ## Related Guides
 
-- [Account Management](./account)
-- [Licenses & Plans](./license/overview)
+- [Account Management](./account.md)
+- [Licenses & Plans](./license/overview.md)

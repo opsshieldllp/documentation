@@ -194,5 +194,5 @@ Yes. You can update it from the profile settings page.
 
 ## Related Guides
 
-* [Licenses & Plans](./license/overview)
-* [Billing & Payments](./billing-and-payments)
+* [Licenses & Plans](./license/overview.md)
+* [Billing & Payments](./billing-and-payments.md)

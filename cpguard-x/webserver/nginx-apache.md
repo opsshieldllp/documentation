@@ -11,7 +11,7 @@ This eliminates the need for manual backend configuration and allows users to ma
 
 ![cPGuard X websites](../../assets/img/webserver/nginx-apache.png)
 
-In addition to these global settings, per-website NGINX configuration is also available. This allows you to customize behavior individually for each site without affecting others. You can refer to the cPGuard guide here for detailed steps:[**Site-Level-Nginx-Configuration**](./Site-Level-Nginx-Configuration)
+In addition to these global settings, per-website NGINX configuration is also available. This allows you to customize behavior individually for each site without affecting others. You can refer to the cPGuard guide here for detailed steps:[**Site-Level-Nginx-Configuration**](./Site-Level-Nginx-Configuration.md)
 
 
 ## Nginx Settings
