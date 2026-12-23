@@ -6,9 +6,7 @@ sidebar_position: 10
 
 # cPGuard API Documentation
 
-The cPGuard API provides a direct interface to the cPGuard service running on individual client servers. It enables developers and administrators to interact programmatically with the firewall and security engine—allowing tasks such as information gathering, automation, initiating scans, managing CMS updates, and retrieving reports to be performed seamlessly.
-
-This documentation covers everything you need to work with the API, including authentication, request/response formats, and practical usage examples.
+Use the cPGuard API on each server to retrieve reports, start scans, manage CMS updates, and control firewall settings.
 
 ---
 
@@ -22,7 +20,7 @@ Authorization: Bearer <API_KEY>
 
 ### Generate API Key
 
-In cPGuard 5.92.01, run key-management commands as root. `--ip` is required; `--access` defaults to `read` when omitted.
+Run key-management commands as root. `--ip` is required; `--access` defaults to `read` when omitted.
 
 For a monitoring script on the same server:
 
@@ -38,7 +36,7 @@ cpgcli api --generate --ip=203.0.113.10 --access=write
 
 `--ip` accepts comma-separated IPv4/IPv6 addresses and CIDR ranges, or the literal `any`. Use the source IP seen by the agent, including any NAT address. `any` allows the key from any source IP; use an explicit list where possible.
 
-The full key is shown **only when generated**. Save it in your integration's secret storage. The agent stores a hash, so `--list-keys` cannot display the original key.
+The full key is shown **only when generated**. Save it securely; it cannot be retrieved later.
 
 ### List and Delete API Keys
 
@@ -46,7 +44,7 @@ The full key is shown **only when generated**. Save it in your integration's sec
 cpgcli api --list-keys
 ```
 
-The output lists **ID**, **Allowed IPs**, **Access**, and **Created**. The ID is the first 12 characters of the key. Delete a key using its listed ID:
+The output lists **ID**, **Allowed IPs**, **Access**, and **Created**. Delete a key using its listed ID:
 
 ```bash
 cpgcli api --delete KEY_ID
@@ -54,9 +52,9 @@ cpgcli api --delete KEY_ID
 
 Replace `KEY_ID` with the ID from `--list-keys`, not the full bearer token. To change a key's IP restrictions or access level, create a replacement, update and test the integration, then delete the old key.
 
-### Existing Keys After Upgrade
+### Review Existing Keys
 
-Keys migrated from versions before the new key store keep working as **write** keys with **any** source IP allowed. Review them and replace them with IP-restricted keys; use `read` for integrations that only retrieve reports. Keys already migrated by the 5.92.00 pre-release retain their stored IDs; use the ID actually listed by `--list-keys`.
+Older keys may allow **write** access from **any** IP. Check `--list-keys` and replace keys with narrower permissions where appropriate.
 
 ### Method Permissions
 
@@ -96,7 +94,7 @@ Example of a rejected request:
 }
 ```
 
-The 5.92.01 response wrapper does not include the old top-level `version`, `errors`, or `alerts` fields. Server alerts are returned by `status` inside `response.alerts` when present.
+The `status` method returns server alerts in `response.alerts` when present.
 
 Examples below use the local agent endpoint. For a remote integration, use the agent's HTTPS hostname with a trusted certificate, or configure the appropriate CA certificate. The `-k` option in the localhost curl examples is only for a local agent certificate that your system does not trust.
 
@@ -118,14 +116,14 @@ POST https://localhost:9098/api/api.php?method=status
 
 ```bash
 curl -k -s -X POST "https://localhost:9098/api/api.php?method=status" \
-     -H "Authorization: Bearer 3cf8f5xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3cd4d71f8df795285b"
+     -H "Authorization: Bearer YOUR_API_KEY"
 ```
 
 **PHP Implementation:**
 
 ```php
 <?php
-$apiKey = '3cf8f5xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3cd4d71f8df795285b';
+$apiKey = 'YOUR_API_KEY';
 $url = "https://localhost:9098/api/api.php?method=status";
 $ch = curl_init();
 curl_setopt($ch, CURLOPT_URL, $url);
@@ -175,7 +173,7 @@ POST https://localhost:9098/api/api.php?method=stats
 
 ```bash
 curl -k -s -X POST "https://localhost:9098/api/api.php?method=stats" \
-     -H "Authorization: Bearer 3cf8f5xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3cd4d71f8df795285b" -d "duration=10"
+     -H "Authorization: Bearer YOUR_API_KEY" -d "duration=10"
 ```
 
 **Payload:**
@@ -397,9 +395,9 @@ POST https://localhost:9098/api/api.php?method=manualScan
 | `whitelist_file`(optional) | string | Server-side whitelist file readable by the cPGuard service account; maximum 4 MiB. |
 | `blacklist_file`(optional) | string | Server-side blacklist file readable by the cPGuard service account; maximum 4 MiB. |
 
-When both content and a file path are supplied for the same list, non-empty content takes precedence. List files are read as the service account, not as root. Null bytes are rejected. The scan is passed the list content, not a privileged file path.
+When both content and a file path are supplied for the same list, non-empty content takes precedence.
 
-The scan-creation result is returned under `response`. Check that result before treating the scan as started; valid authentication alone does not guarantee that a scan can be created.
+Check `response` to confirm whether the scan started.
 
 ---
 
@@ -421,19 +419,15 @@ POST https://localhost:9098/api/api.php?method=cmsList
 | `filter`(optional) | array  | Filter conditions. |
 
 
-**Filter use Case**
+#### Filters
 
 Supported filter keys are `path`, `user`, `domain`, `type`, `version_status`, `version`, `threat_rating`, and `query`. Values must be strings of at most 255 bytes and cannot contain a single quote or backslash. Unknown filters and invalid sort specifications are rejected.
 
-#### Filter Usage Example
-
-You can use the `filter` parameter to narrow down CMS listing results based on different keys such as `user`, `path`, or `domain`etc.
-
-##### Filter by User
+Example: filter by user
 
 ```bash
 curl -k -s -X POST "https://localhost:9098/api/api.php?method=cmsList" \
-  -H "Authorization: Bearer xxxxxxxxxxxxxxxxxxxxx" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
   --data-urlencode "filter[user]=username"
 ```
 
@@ -684,8 +678,6 @@ POST https://localhost:9098/api/api.php?method=cmsAutoUpdate
 | `type`(optional) | string | `theme` or `plugin`. With `type`, `id` is a CMS installation ID. Omit `type` to change one component by its component ID. `core` and `all` are not accepted. |
 | `action`(required) | string  | Acceptable values: `enable`, `disable`. |
 
-> **Note:** In CMS auto-update, if the type is passed along with the ID and action, the ID will be treated as the CMS ID. If the type is not specified, the ID will be considered as the CMS component ID.
-
 **Response Format:**
 
 ```json
@@ -881,9 +873,3 @@ POST https://localhost:9098/api/api.php?method=removeIgnoreCountry
     }
 }
 ```
-
-## Conclusion
-
-This documentation provides a structured guide to using cPGuard's APIs for managing security, monitoring threats, and automating protection measures. Ensure that API keys are handled securely, and use authentication headers appropriately when making API requests.
-
-For additional support, contact cPGuard's technical team.

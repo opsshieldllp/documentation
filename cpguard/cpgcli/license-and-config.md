@@ -163,7 +163,7 @@ cpgcli api --list-keys
 ```
 
 ### Generate API Key
-In cPGuard 5.92.01, `--ip` is required. Generate a read-only key for local monitoring:
+`--ip` is required. Generate a read-only key for local monitoring:
 ```bash
 cpgcli api --generate --ip=127.0.0.1,::1 --access=read
 ```
@@ -176,7 +176,7 @@ cpgcli api --generate --ip=203.0.113.10 --access=write
 
 Allowed sources can be comma-separated IPv4/IPv6 addresses or CIDR ranges. The literal `any` permits any source IP. Access defaults to `read` when omitted; a write key can also call read methods.
 
-Save the full key when it is generated: it is shown only once. The ID is the first 12 characters of the key. Keys migrated from older versions retain write access from any IP; review and replace them with restricted keys as appropriate.
+Save the full key when it is generated: it is shown only once. Keys migrated from older versions retain write access from any IP; review and replace them with restricted keys as appropriate.
 
 ### Delete API Key
 Delete a key by the ID shown in `--list-keys`, not by its full bearer token:
@@ -184,7 +184,7 @@ Delete a key by the ID shown in `--list-keys`, not by its full bearer token:
 cpgcli api --delete KEY_ID
 ```
 
-See [Backend API](../api-and-hooks/backend-api.md) for method permissions, migration details, and request examples.
+See [Backend API](../api-and-hooks/backend-api.md) for method permissions and request examples.
 
 ---
 

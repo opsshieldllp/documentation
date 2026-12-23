@@ -46,20 +46,13 @@ cpgcli scan --help
 
 ## Permissions & Security
 
-Many commands interact directly with:
-
-* Firewall rules
-* System services
-* Malware quarantine
-* Server-wide configurations
-
-In cPGuard 5.92.01, all CLI entry points require root. Non-root execution is rejected. Open a root shell or use `sudo` for each command, for example:
+Run `cpgcli` commands as root or use `sudo`, for example:
 
 ```bash
 sudo cpgcli waf --status
 ```
 
-Cron and setup scripts also require root and cannot be invoked as web requests. Root access to the CLI does not mean WordPress tasks run as root: cPGuard runs those tasks as the site's filesystem owner.
+Run cPGuard cron and setup scripts as root too.
 
 ---
 
